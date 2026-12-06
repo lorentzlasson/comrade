@@ -1,3 +1,4 @@
+local addonName = ...
 local lastFired = {}
 local lastMoney
 local greeted = true
@@ -346,7 +347,7 @@ end
 
 local events = {
   ADDON_LOADED = function(name)
-    if name ~= "Comrade" then return end
+    if name ~= addonName then return end
     ComradeDB = ComradeDB or {}
     ComradeDB.triggers = ComradeDB.triggers or {}
     ComradeDB.lines = ComradeDB.lines or {}

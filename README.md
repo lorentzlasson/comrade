@@ -14,7 +14,7 @@ A World of Warcraft Forever addon for communist role-play. Everything it sends i
 
 ## ★ Install
 
-Copy this folder into `World of Warcraft/_forever_/Interface/AddOns/Comrade` and restart the game.
+Download `Comrade-*.zip` from the [latest release](https://github.com/lorentzlasson/comrade/releases/latest), unzip it into `World of Warcraft/_forever_/Interface/AddOns` and restart the game. The zip holds a `Comrade` folder; GitHub's own "Download ZIP" does not, and the game skips it.
 
 ## ★ What it sends
 
