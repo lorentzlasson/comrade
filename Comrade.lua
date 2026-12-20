@@ -37,7 +37,7 @@ local defaultLines = {
   },
   group = {
     "Workers of Azeroth, unite!",
-    "The collective grows. Loot will be distributed according to need.",
+    "A collective has formed. Loot will be distributed according to need.",
     "Greetings, comrades. We have nothing to lose but our chains.",
     "Comrades, I place my labor at the service of the collective.",
     "The party is a soviet in miniature. Every decision belongs to all of us.",
@@ -46,8 +46,22 @@ local defaultLines = {
     "Comrades, the quest giver sends us to labor. Let us at least labor together.",
     "Greetings. In this party there are no leaders, only workers who have organized.",
     "The dungeon belongs to the lords who built it. Its hoard belongs to those who take it together.",
-    "A party is a union, and every new member makes it stronger. My strength is yours.",
+    "I have joined this group as a worker joins a union. My strength is yours.",
     "Comrades, whatever we win today was won by all of us. Let it be shared by all of us.",
+  },
+  newcomer = {
+    "Welcome, comrade!",
+    "The collective grows.",
+    "One more for the cause!",
+    "Welcome to the union.",
+    "Solidarity, comrade!",
+    "Another worker joins us!",
+    "Our ranks swell!",
+    "Together we are stronger.",
+    "Your struggle is our struggle.",
+    "Greetings, fellow worker.",
+    "The revolution welcomes you.",
+    "No masters here, comrade.",
   },
   money = {
     "accepts the gold on behalf of the people.",
@@ -106,7 +120,8 @@ local emoteHint = "Emotes. Your name goes in front, so start each line with a ve
 local editorTabs = {
   { trigger = "levelUp", label = "Level up", hint = emoteHint },
   { trigger = "trade", label = "Trade", hint = "Whispers to your trade partner." },
-  { trigger = "group", label = "Group", hint = "Sent to party or raid chat." },
+  { trigger = "group", label = "Group", hint = "Sent to party or raid chat when you join." },
+  { trigger = "newcomer", label = "Newcomer", hint = "Sent to party or raid chat when someone else joins." },
   { trigger = "money", label = "Money", hint = emoteHint },
   { trigger = "random", label = "Random", hint = emoteHint },
 }
@@ -279,8 +294,8 @@ local function createLinesEditor()
 
   for i, tab in ipairs(editorTabs) do
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    button:SetSize(100, 22)
-    button:SetPoint("TOPLEFT", 16 + (i - 1) * 104, -48)
+    button:SetSize(90, 22)
+    button:SetPoint("TOPLEFT", 16 + (i - 1) * 94, -48)
     button:SetText(tab.label)
     button:SetScript("OnClick", function() show(tab.trigger) end)
     tabButtons[tab.trigger] = button
@@ -333,8 +348,10 @@ local function registerSettings()
   emoteDropdown("Comrade_LevelUpEmote", "levelUp", "FLEX")
   checkbox("Comrade_Trade", ComradeDB.triggers, "trade", "Trade", true, "Whisper your trade partner when a trade opens")
   emoteDropdown("Comrade_TradeEmote", "trade", "BOW")
-  checkbox("Comrade_Group", ComradeDB.triggers, "group", "Group", true, "Greet every new party member. In a raid the cooldown applies")
+  checkbox("Comrade_Group", ComradeDB.triggers, "group", "Group", true, "Greet the party or raid when you join")
   emoteDropdown("Comrade_GroupEmote", "group", "SALUTE")
+  checkbox("Comrade_Newcomer", ComradeDB.triggers, "newcomer", "Newcomer", true, "Welcome everyone who joins your party. In a raid the cooldown applies")
+  emoteDropdown("Comrade_NewcomerEmote", "newcomer", "SALUTE")
   checkbox("Comrade_Money", ComradeDB.triggers, "money", "Money", true, "Emote when you gain a lot of money at once")
   emoteDropdown("Comrade_MoneyEmote", "money", "SHY")
   slider("Comrade_MoneyThreshold", "moneyThreshold", "Money threshold", 100, 5, 500, 5, coins, "How much money counts as a lot")
@@ -375,13 +392,15 @@ local events = {
   end,
   GROUP_ROSTER_UPDATE = function()
     local size = GetNumGroupMembers(LE_PARTY_CATEGORY_HOME)
-    local grew = size > groupSize
+    local previousSize = groupSize
     groupSize = size
-    if not grew or size < 2 or greetingWaits then return end
+    if size <= previousSize or size < 2 or greetingWaits then return end
     greetingWaits = true
     C_Timer.After(2, function()
       greetingWaits = false
-      if IsInGroup(LE_PARTY_CATEGORY_HOME) then send("group", IsInRaid() and "RAID" or "PARTY") end
+      if not IsInGroup(LE_PARTY_CATEGORY_HOME) then return end
+      local joined = previousSize < 2 and not UnitIsGroupLeader("player", LE_PARTY_CATEGORY_HOME)
+      send(joined and "group" or "newcomer", IsInRaid() and "RAID" or "PARTY")
     end)
   end,
   PLAYER_MONEY = function()
