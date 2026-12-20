@@ -1,7 +1,8 @@
 local addonName = ...
 local lastFired = {}
 local lastMoney
-local greeted = true
+local groupSize = 0
+local greetingWaits = false
 local pendingEmote
 local category
 
@@ -36,7 +37,7 @@ local defaultLines = {
   },
   group = {
     "Workers of Azeroth, unite!",
-    "A collective has formed. Loot will be distributed according to need.",
+    "The collective grows. Loot will be distributed according to need.",
     "Greetings, comrades. We have nothing to lose but our chains.",
     "Comrades, I place my labor at the service of the collective.",
     "The party is a soviet in miniature. Every decision belongs to all of us.",
@@ -45,7 +46,7 @@ local defaultLines = {
     "Comrades, the quest giver sends us to labor. Let us at least labor together.",
     "Greetings. In this party there are no leaders, only workers who have organized.",
     "The dungeon belongs to the lords who built it. Its hoard belongs to those who take it together.",
-    "I have joined this group as a worker joins a union. My strength is yours.",
+    "A party is a union, and every new member makes it stronger. My strength is yours.",
     "Comrades, whatever we win today was won by all of us. Let it be shared by all of us.",
   },
   money = {
@@ -213,7 +214,8 @@ end
 local function send(trigger, chatType, target)
   if not ComradeDB.enabled or not ComradeDB.triggers[trigger] then return end
   local now = GetTime()
-  if lastFired[trigger] and now - lastFired[trigger] < ComradeDB.cooldown * 60 then return end
+  local coolingDown = lastFired[trigger] and now - lastFired[trigger] < ComradeDB.cooldown * 60
+  if coolingDown and chatType ~= "PARTY" then return end
   lastFired[trigger] = now
   perform(trigger, chatType, target)
 end
@@ -324,14 +326,14 @@ local function registerSettings()
   local layout
   category, layout = Settings.RegisterVerticalLayoutCategory("Comrade")
   checkbox("Comrade_Enabled", ComradeDB, "enabled", "Enabled", true, "Send anything at all")
-  slider("Comrade_Cooldown", "cooldown", "Cooldown", 5, 1, 60, 1, minutes, "Least time between two messages from the same trigger")
+  slider("Comrade_Cooldown", "cooldown", "Cooldown", 5, 1, 60, 1, minutes, "Least time between two messages from the same trigger. Party greetings ignore it")
 
   layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Triggers"))
   checkbox("Comrade_LevelUp", ComradeDB.triggers, "levelUp", "Level up", true, "Emote when you level up")
   emoteDropdown("Comrade_LevelUpEmote", "levelUp", "FLEX")
   checkbox("Comrade_Trade", ComradeDB.triggers, "trade", "Trade", true, "Whisper your trade partner when a trade opens")
   emoteDropdown("Comrade_TradeEmote", "trade", "BOW")
-  checkbox("Comrade_Group", ComradeDB.triggers, "group", "Group", true, "Greet the party or raid once someone else is in it")
+  checkbox("Comrade_Group", ComradeDB.triggers, "group", "Group", true, "Greet every new party member. In a raid the cooldown applies")
   emoteDropdown("Comrade_GroupEmote", "group", "SALUTE")
   checkbox("Comrade_Money", ComradeDB.triggers, "money", "Money", true, "Emote when you gain a lot of money at once")
   emoteDropdown("Comrade_MoneyEmote", "money", "SHY")
@@ -360,7 +362,7 @@ local events = {
   end,
   PLAYER_LOGIN = function()
     lastMoney = GetMoney()
-    greeted = GetNumGroupMembers() > 1
+    groupSize = GetNumGroupMembers(LE_PARTY_CATEGORY_HOME)
     scheduleRandom()
   end,
   PLAYER_REGEN_DISABLED = disarm,
@@ -372,14 +374,15 @@ local events = {
     send("trade", "WHISPER", GetUnitName("NPC", true))
   end,
   GROUP_ROSTER_UPDATE = function()
-    if greeted or GetNumGroupMembers() < 2 then return end
-    greeted = true
+    local size = GetNumGroupMembers(LE_PARTY_CATEGORY_HOME)
+    local grew = size > groupSize
+    groupSize = size
+    if not grew or size < 2 or greetingWaits then return end
+    greetingWaits = true
     C_Timer.After(2, function()
+      greetingWaits = false
       if IsInGroup(LE_PARTY_CATEGORY_HOME) then send("group", IsInRaid() and "RAID" or "PARTY") end
     end)
-  end,
-  GROUP_LEFT = function()
-    greeted = false
   end,
   PLAYER_MONEY = function()
     local money = GetMoney()
